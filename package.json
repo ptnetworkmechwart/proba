@@ -4,7 +4,8 @@
   "private": true,
   "scripts": {
     "start": "node server.js",
-    "test": "node --test"
+    "test": "node --test",
+    "pages": "node pages.js"
   },
   "dependencies": {
     "chess.js": "^1.4.0",

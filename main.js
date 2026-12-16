@@ -1,3 +1,27 @@
+import { createEngine } from "./engine.js";
+const endpoint =
+  document.querySelector('meta[name="class-api"]')?.content || "/api";
+let guest = false,
+  local;
+function guestMode() {
+  const cfg = { code: crypto.randomUUID() };
+  const run = createEngine({
+    guest: true,
+    cfg,
+    names: {},
+    randomHex: () => crypto.randomUUID().replaceAll("-", ""),
+    get: (k, d) =>
+      JSON.parse(localStorage.getItem("holiget/" + k) ?? "null") ?? d,
+    put: (k, v) => localStorage.setItem("holiget/" + k, JSON.stringify(v)),
+  });
+  const req = { headers: {}, socket: { remoteAddress: "local" } };
+  req.headers.authorization = run({ op: "auth", pass: cfg.code }, req).token;
+  local = (b) => structuredClone(run(b, req));
+  guest = true;
+  names = {};
+  d.close();
+  choose();
+}
 import { sky, snow, seq, art } from "./art.js";
 import { boards } from "./boards.js";
 import { action } from "./action.js";
@@ -29,15 +53,26 @@ const toast = (t) => {
   timer = setTimeout(() => ($("#toast").textContent = ""), 2900);
 };
 async function api(op, data = {}, admin = false) {
-  let r = await fetch("/api", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: admin ? teacher : token,
-      },
-      body: JSON.stringify({ op, g, n, m, ...data }),
-    }),
-    v = await r.json();
+  if (guest && !admin && op !== "teacher" && op !== "auth") {
+    try {
+      return local({ op, g, n, m, ...data });
+    } catch (e) {
+      throw Error(String(e));
+    }
+  }
+  let r = await fetch(endpoint, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: admin ? teacher : token,
+    },
+    body: JSON.stringify({ op, g, n, m, ...data }),
+  }).catch(() => null);
+  if (!r?.ok)
+    throw Error(
+      "Az osztályszerver nem elérhető. A játék vendégként indítható.",
+    );
+  let v = await r.json();
   if (v?.error) throw Error(v.error);
   return v;
 }
@@ -61,7 +96,7 @@ function page(html) {
     "<nav>" +
     (g ? btn(g + ". osztály", "grade") + btn("Ranglista", "rank") : "") +
     (n ? btn(n + " · Névváltás", "name") : "") +
-    btn("Tanári oldal", "admin") +
+    (guest ? btn("Vendég · Kilépés", "admin") : btn("Tanári oldal", "admin")) +
     "</nav>";
   main.innerHTML = html;
   scrollTo(0, 0);
@@ -70,7 +105,7 @@ function page(html) {
     bind("rank", () => ranking());
   }
   if (n) bind("name", choose);
-  bind("admin", () => login(true));
+  bind("admin", () => (guest ? location.reload() : login(true)));
 }
 function login(ad = false) {
   d.innerHTML =
@@ -82,7 +117,11 @@ function login(ad = false) {
     btn("Belépés", "enter", "primary") +
     " " +
     btn("Mégse", "cancel") +
-    "</form>";
+    "</form>" +
+    (ad
+      ? ""
+      : '<hr style="opacity:.2"><button id="guest">Játék vendégként</button><p>Osztálykód nélkül is játszhatsz. A mentések és az eredmények ebben a böngészőben maradnak. Online szobához lépj be az osztályoddal.</p>');
+  if (!ad) bind("guest", guestMode);
   d.showModal();
   bind("cancel", (e) => {
     e.preventDefault();
@@ -126,15 +165,19 @@ function choose() {
     '<section class="panel"><div class="tag">' +
       g +
       '. osztály</div><h2>Ki játszik?</h2><form><input id="search" maxlength="50" placeholder="' +
-      (g === 12 ? "Teljes neved" : "Keresés a névsorban") +
+      (guest || g === 12
+        ? guest
+          ? "Játékosnév"
+          : "Teljes neved"
+        : "Keresés a névsorban") +
       '"> ' +
-      (g === 12 ? btn("Tovább", "next", "primary") : "") +
+      (guest || g === 12 ? btn("Tovább", "next", "primary") : "") +
       '</form><div class="roster"></div></section>',
   );
   let input = $("#search"),
     norm = (s) => s.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
   function filter() {
-    if (g === 12) return;
+    if (guest || g === 12) return;
     $(".roster").innerHTML = "";
     for (let name of names[g].split(", "))
       if (norm(name).includes(norm(input.value))) {
@@ -149,7 +192,7 @@ function choose() {
   }
   $("form").onsubmit = (e) => {
     e.preventDefault();
-    if (g !== 12) return $(".roster button")?.click();
+    if (!guest && g !== 12) return $(".roster button")?.click();
     let a = input.value.trim().replace(/ +/g, " ");
     if (!/^[\p{L} .’'-]{2,50}$/u.test(a))
       return toast("Írd be a teljes neved.");
@@ -283,7 +326,7 @@ function setup(i) {
           "</select></label>",
       )
       .join("") +
-    (i === 9
+    (i === 9 && !guest
       ? '<label>Szobakód csatlakozáshoz<input id="code" maxlength="6" placeholder="Üresen hagyva új szoba"></label>'
       : "") +
     btn("Játék indítása", "go", "primary") +
@@ -294,7 +337,7 @@ function setup(i) {
     let label = document.createElement("label");
     label.innerHTML =
       "Második játékos" +
-      (g === 12
+      (guest || g === 12
         ? '<input id="second" maxlength="50" placeholder="Teljes név">'
         : '<select id="second">' +
           names[g]
@@ -318,7 +361,7 @@ function setup(i) {
         throw Error("Adj meg egy másik nevet.");
     }
     if (i === 9) {
-      let code = $("#code").value.trim().toUpperCase();
+      let code = guest ? "" : $("#code").value.trim().toUpperCase();
       o.room = await api(code ? "join" : "create", { room: code });
     }
     await start(o);

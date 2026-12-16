@@ -1,5 +1,10 @@
 # Hóliget
 
+**[Játék indítása a GitHub Pages oldalon](https://ptnetworkmechwart.github.io/proba/)**
+
+Az évfolyamválasztás után vendégként szerver nélkül is játszhatsz. Az osztálykódos mód a közös szervert használja. A megosztott ranglista, a névsorok, az online szobák és a tanári beállítások csak aktív szerverrel érhetők el. A GitHub Pages kiadás az `npm run pages` paranccsal frissíthető. A közös kiszolgáló HTTPS-címét a `class-server.txt` tartalmazza.
+
+
 Magyar nyelvű téli oktatójáték-portál a 9., 11. és 12. évfolyamnak. Az első változatban 16 játszható mód, közös feladatbank, játék és évfolyam szerinti ranglista, tanári témaválasztás és szobakódos társasjáték található.
 
 ## Futtatás
