@@ -1,9 +1,4 @@
-__pycache__/
-*.pyc
-*.pyo
+private/
+node_modules/
+public/app.js
 .DS_Store
-.running_pids
-tunnel_url.txt
-*.log
-teacher_config.json
-leaderboard.json

@@ -1,0 +1,14 @@
+{
+  "name": "telikaland",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "chess.js": "^1.4.0",
+    "esbuild": "^0.28.2",
+    "three": "^0.187.0"
+  }
+}
